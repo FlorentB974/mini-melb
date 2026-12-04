@@ -1,0 +1,60 @@
+const environment = { topic: 'Environment', live: true, metroLive: true };
+
+export const regionalConditionsLayers = [
+  {
+    ...environment, id: 'airport-weather', title: 'Airport weather observations', color: '#91dcdc',
+    keywords: 'weather temperature wind visibility pressure tullamarine avalon ymml ymav metar',
+    attribution: 'NOAA Aviation Weather Center', sourceUrl: 'https://aviationweather.gov/data/api/',
+    scope: 'Melbourne Airport and Avalon Airport', cadence: 'Usually every 30–60 minutes',
+    interval: 300_000, staleMinutes: 90,
+    fields: [
+      { name: 'presentWeather', label: 'Reported weather (METAR code)' }, { name: 'reportType', label: 'Report type' },
+      { name: 'temperature', label: 'Temperature' }, { name: 'dewPoint', label: 'Dew point' },
+      { name: 'windSpeed', label: 'Wind speed' }, { name: 'windDirection', label: 'Wind from' },
+      { name: 'windGust', label: 'Wind gust' }, { name: 'visibility', label: 'Visibility' },
+      { name: 'pressure', label: 'Altimeter pressure' },
+    ],
+  },
+  {
+    ...environment, id: 'weather-forecast', title: 'Weather forecast', color: '#aac4ff',
+    keywords: 'weather predictions temperature wind rain hourly open meteo location', forecast: true,
+    attribution: 'Open-Meteo', sourceUrl: 'https://open-meteo.com/en/docs',
+    license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    scope: 'A selected location within the Melbourne map extent', cadence: 'Hourly forecast periods',
+    description: 'Hourly model forecast for the selected location.',
+    interval: 900_000, staleMinutes: 60, fields: [],
+  },
+  {
+    ...environment, id: 'bay-waves', title: 'Port Phillip Bay waves', color: '#72cde4',
+    keywords: 'waves buoy wind swell marine port phillip bay',
+    attribution: 'Australian Ocean Data Network', sourceUrl: 'https://registry.opendata.aws/aodn_wave_buoy_realtime_nonqc/',
+    license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    scope: 'Reporting wave buoys in Port Phillip Bay', cadence: 'Published hourly',
+    description: 'Provisional measurements from the contributing wave buoy operators.',
+    relatedLink: { label: 'EPA swimming conditions', url: 'https://www.epa.vic.gov.au/check-air-and-water-quality?site=water%7CSandridge&tab=map' },
+    interval: 900_000, staleMinutes: 150,
+    fields: [
+      { name: 'height', label: 'Significant wave height' }, { name: 'period', label: 'Peak wave period' },
+      { name: 'direction', label: 'Peak waves from' }, { name: 'operator', label: 'Buoy operator' },
+    ],
+  },
+  {
+    ...environment, id: 'western-river-gauges', title: 'Maribyrnong and Werribee gauges', color: '#98d4c2',
+    keywords: 'rainfall river water height flow rainfall gauge maribyrnong werribee lerderderg',
+    attribution: '© State of Victoria (Department of Energy, Environment and Climate Action)',
+    sourceUrl: 'https://data.water.vic.gov.au/surface-water',
+    license: 'CC BY 4.0', licenseUrl: 'https://data.water.vic.gov.au/copyright',
+    scope: 'Selected WMIS gauges in the Maribyrnong and Werribee catchments', cadence: 'Most sites transfer data hourly',
+    interval: 900_000, staleMinutes: 120, readingsTitle: 'Gauge readings', fields: [{ name: 'catchment', label: 'Catchment' }],
+  },
+  {
+    ...environment, id: 'yarra-river-gauge', title: 'Yarra River gauge', color: '#a0ccdf',
+    keywords: 'yarra warrandyte river rainfall height flow gauges water',
+    attribution: '© Melbourne Water Corporation (Melbourne Water)', sourceUrl: 'https://www.bom.gov.au/waterdata/',
+    license: 'CC BY 4.0', licenseUrl: 'https://www.bom.gov.au/waterdata/wiski-web-public/copyright.htm',
+    scope: 'Yarra River at Warrandyte', cadence: 'Usually published daily',
+    description: 'The latest available Warrandyte observations can arrive several days after measurement.',
+    relatedLink: { label: 'Melbourne Water river conditions', url: 'https://www.melbournewater.com.au/water-and-environment/water-management/rainfall-and-river-levels' },
+    interval: 3_600_000, staleMinutes: 2_160, readingsTitle: 'Gauge readings', fields: [{ name: 'catchment', label: 'Catchment' }],
+  },
+];
