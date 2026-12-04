@@ -78,7 +78,7 @@ export function createMetroLive({ env = process.env, fetchImpl = fetch, now = Da
   const roads = createRoads(sources, transportKey);
   const loadRoad = { 'freeway-congestion': roads.freeway, 'unplanned-incidents': roads.unplanned, 'planned-roadworks': roads.planned };
   const loadSource = {
-    aircraft: interval => loadAircraft(sources, env.ADSB_LOL_KEY, interval),
+    aircraft: interval => loadAircraft(sources, interval),
     'epa-air-quality': interval => loadAirQuality(sources, env.EPA_VICTORIA_KEY, interval, now),
     'airport-weather': interval => loadAirportWeather(sources, interval, now),
     'weather-forecast': (interval, location) => loadWeatherForecast(sources, interval, ...location),

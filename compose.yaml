@@ -8,7 +8,6 @@ services:
       ATLAS_PUBLIC_ORIGIN: ${ATLAS_PUBLIC_ORIGIN:?Set this to your GitHub Pages HTTPS origin}
       TRANSPORT_VICTORIA_KEY: ${TRANSPORT_VICTORIA_KEY:-}
       EPA_VICTORIA_KEY: ${EPA_VICTORIA_KEY:-}
-      ADSB_LOL_KEY: ${ADSB_LOL_KEY:-}
     ports:
       - "127.0.0.1:${ATLAS_BACKEND_PORT:-4174}:4174"
     volumes:

@@ -783,10 +783,12 @@ test('freeway readings share a snapshot and use the published segment geometry',
   assert.equal(reportCalls, 3);
 });
 
-test('the aircraft layer uses measured positions and declares the reported altitude reference', async t => {
-  const get = await serve(t, { fetchImpl: async url => {
-    assert.match(String(url), /^https:\/\/api\.adsb\.lol\/v2\/point\//);
-    return Response.json({ now, ac: [
+test('ADSB.fi snapshots are shared across viewports for 30 seconds and preserve measured positions', async t => {
+  let clock = now;
+  const upstream = [];
+  const get = await serve(t, { now: () => clock, fetchImpl: async (url, options) => {
+    upstream.push({ url: String(url), apiKey: new Headers(options.headers).get('x-api-key') });
+    return Response.json({ now: clock, ac: [
       { hex: '7c0000', flight: ' ABC123 ', lon: 144.95, lat: -37.80, alt_geom: 10000, alt_baro: 9800,
         track: 80, gs: 210, seen_pos: 5 },
       { hex: '7c0001', lat: -37.81, lon: 144.96, alt_baro: 'ground' },
@@ -794,13 +796,26 @@ test('the aircraft layer uses measured positions and declares the reported altit
       { hex: '7c0003', alt_geom: 5000 },
     ] });
   } });
-  const result = await get('aircraft');
-  assert.equal(result.source.license, 'ODbL 1.0');
+  const [result, outside] = await Promise.all([get('aircraft'), get('aircraft?bbox=145.1,-37.9,145.2,-37.7')]);
+  assert.deepEqual(upstream, [
+    { url: 'https://opendata.adsb.fi/api/v3/lat/-37.90/lon/145.225/dist/65', apiKey: null },
+  ]);
+  assert.equal(result.source.attribution, 'adsb.fi');
+  assert.equal(result.source.url, 'https://adsb.fi/');
+  assert.equal(result.source.refreshSeconds, 30);
   assert.deepEqual(result.collection.features.map(({ id, geometry, properties }) =>
     [id, geometry.coordinates, properties.name, properties.altitudeReference, properties.atlasObserved]), [
     ['7c0000', [144.95, -37.8, 3048], 'ABC123', 'Geometric', '2026-11-29T04:34:55.000Z'],
   ]);
-  assert.equal((await get('aircraft?bbox=145.1,-37.9,145.2,-37.7')).status, 'empty');
+  assert.equal(outside.status, 'empty');
+  clock += 29_999;
+  assert.equal((await get('aircraft')).fetchedAt, result.fetchedAt);
+  assert.equal(upstream.length, 1);
+  clock++;
+  const [refreshed, shared] = await Promise.all([get('aircraft'), get('aircraft')]);
+  assert.equal(upstream.length, 2);
+  assert.equal(shared.fetchedAt, refreshed.fetchedAt);
+  assert.notEqual(refreshed.fetchedAt, result.fetchedAt);
 });
 
 test('aircraft still move when a newly opened map receives a cached snapshot near its next refresh', async t => {
@@ -812,15 +827,15 @@ test('aircraft still move when a newly opened map receives a cached snapshot nea
       seen_pos: 1, track: 80, gs: 210 }] });
   } });
   const first = await get('aircraft');
-  clock += 166_000;
+  clock += 26_000;
   const cached = await get('aircraft');
   assert.equal(cached.fetchedAt, first.fetchedAt);
   assert.equal(upstreamCalls, 1);
   const { properties } = cached.collection.features[0];
-  assert.equal(aircraftMotionSeconds(properties, clock), 167);
-  assert.equal(aircraftMotionSeconds(properties, clock + 1_000), 168);
+  assert.equal(aircraftMotionSeconds(properties, clock), 27);
+  assert.equal(aircraftMotionSeconds(properties, clock + 1_000), 28);
   const refreshAt = aircraftRefreshAt(cached, clock);
-  assert.equal(refreshAt, now + 180_000);
+  assert.equal(refreshAt, now + 30_000);
   clock = refreshAt;
   const refreshed = await get('aircraft');
   assert.equal(upstreamCalls, 2);
@@ -830,18 +845,20 @@ test('aircraft still move when a newly opened map receives a cached snapshot nea
 test('aircraft motion is bounded by the observation age and freezes when reports are delayed', () => {
   const properties = { atlasStatus: 'current', atlasObserved: new Date(now - 12_000).toISOString(), track: 0, speed: 210 };
   assert.equal(aircraftMotionSeconds(properties, now), 12);
-  assert.equal(aircraftMotionSeconds(properties, now + 173_000), 185);
-  assert.equal(aircraftMotionSeconds(properties, now + 210_000), 190);
+  assert.equal(aircraftMotionSeconds(properties, now + 35_000), 47);
+  assert.equal(aircraftMotionSeconds(properties, now + 55_000), 60);
   assert.equal(aircraftMotionSeconds(properties, now - 30_000), 0);
   assert.equal(aircraftMotionSeconds({ ...properties, atlasStatus: 'stale' }, now), 0);
   assert.equal(aircraftMotionSeconds({ ...properties, track: null }, now), 0);
 });
 
-test('failed aircraft refreshes retry on the normal interval even with an old cached snapshot', () => {
-  const requestedAt = now + 180_000;
-  const unavailable = { fetchedAt: new Date(now).toISOString(), reason: 'rate-limited' };
-  assert.equal(aircraftRefreshAt(unavailable, requestedAt), requestedAt + 180_000);
-  assert.equal(aircraftRefreshAt(null, requestedAt), requestedAt + 180_000);
+test('aircraft refreshes wait for the normal interval after a failure or an expired snapshot', () => {
+  const requestedAt = now + 45_000;
+  const expired = { fetchedAt: new Date(now).toISOString() };
+  const unavailable = { ...expired, reason: 'rate-limited' };
+  assert.equal(aircraftRefreshAt(expired, requestedAt), requestedAt + 30_000);
+  assert.equal(aircraftRefreshAt(unavailable, requestedAt), requestedAt + 30_000);
+  assert.equal(aircraftRefreshAt(null, requestedAt), requestedAt + 30_000);
 });
 
 test('EPA stations expose current hourly pollutant values with their units and observation times', async t => {
@@ -992,7 +1009,7 @@ test('an unavailable provider recovers without treating a malformed snapshot as 
   } });
   assert.equal((await get('metro-trains')).reason, 'unconfigured');
   assert.equal((await get('aircraft')).status, 'unavailable');
-  clock += 180_000;
+  clock += 30_000;
   failed = false;
   const report = await get('aircraft');
   assert.equal(report.status, 'unknown');

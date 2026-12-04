@@ -992,7 +992,7 @@ function renderHeatLegend() {
     button.type = 'button';
     button.onclick = () => showDetails(layer, null, button);
     const credits = tag('p');
-    credits.append(link('adsb.lol', layer.sourceUrl), ' · ', link(layer.license, layer.licenseUrl));
+    credits.append(link(layer.attribution, layer.sourceUrl), ' · ', link(layer.license, layer.licenseUrl));
     item.append(button, credits);
     items.push(item);
   }

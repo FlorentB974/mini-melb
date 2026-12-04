@@ -1,11 +1,10 @@
 import { isoTime, point } from './source.mjs';
 
-const aircraftUrl = 'https://api.adsb.lol/v2/point/-37.90/145.225/65';
+const aircraftUrl = 'https://opendata.adsb.fi/api/v3/lat/-37.90/lon/145.225/dist/65';
 
-export function loadAircraft(sources, key, interval) {
+export function loadAircraft(sources, interval) {
   return sources.shared(aircraftUrl, interval, async () => {
-    const headers = key ? { 'x-api-key': key } : undefined;
-    const data = await (await sources.request(aircraftUrl, { headers })).json();
+    const data = await (await sources.request(aircraftUrl)).json();
     if (!Array.isArray(data?.ac)) throw new Error('Malformed aircraft snapshot');
     const publishedAt = Number.isFinite(data.now) ? isoTime(data.now) : null;
     const features = new Map();

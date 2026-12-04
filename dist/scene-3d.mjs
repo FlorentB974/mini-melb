@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aircraftMotionLimitSeconds, aircraftMotionSeconds } from './metro-live.mjs';
+import { aircraftPose, updateAircraftMotion } from './aircraft-motion.mjs';
 import { MercatorCoordinate } from './vendor/maplibre-gl.mjs';
 import { lngLatAtLocalPosition, local, mapRay, units, world } from './map-3d-space.mjs';
 import { createBuildingView } from './building-view.mjs';
@@ -40,25 +40,25 @@ export function openCityScene(map, { boundary, reduceMotion, onTileError }) {
   }
 
   function setAircraft(features) {
+    const previous = new Map(aircraftGroup.children.map(({ userData }) => [userData.feature.id, userData.motion]));
     aircraftGroup.clear();
     aircraftGround.clear();
+    const now = Date.now();
     for (const feature of features) {
       const [lon, lat, altitude] = feature.geometry.coordinates;
-      const { atlasStale, speed, track } = feature.properties;
-      const mesh = new THREE.Mesh(aircraftGeometry, atlasStale ? aircraftMaterials.stale : aircraftMaterials.current);
+      const properties = feature.properties;
+      const mesh = new THREE.Mesh(aircraftGeometry, properties.atlasStale ? aircraftMaterials.stale : aircraftMaterials.current);
       const position = local(lon, lat, altitude);
-      const angle = THREE.MathUtils.degToRad(track ?? 0);
-      const metresPerSecond = (speed ?? 0) * .514444;
       const scale = MercatorCoordinate.fromLngLat([lon, lat]).meterInMercatorCoordinateUnits() / units;
-      const velocity = new THREE.Vector3(Math.sin(angle), Math.cos(angle), 0).multiplyScalar(metresPerSecond * scale);
+      const motion = updateAircraftMotion(previous.get(feature.id), properties, position, scale, now);
+      const pose = aircraftPose(motion, now, { position: mesh.position }, reduceMotion.matches);
       const base = new THREE.Group();
       const ring = new THREE.Mesh(groundRing, groundMaterial);
       const line = new THREE.Line(tether, tetherMaterial);
       base.add(ring, line);
       aircraftGround.add(base);
-      mesh.position.copy(position);
-      mesh.rotation.z = -angle;
-      mesh.userData = { feature, position, velocity, base, ring, line };
+      mesh.rotation.z = -pose.heading;
+      mesh.userData = { feature, motion, pose, base, ring, line };
       aircraftGroup.add(mesh);
     }
     map.triggerRepaint();
@@ -80,10 +80,10 @@ export function openCityScene(map, { boundary, reduceMotion, onTileError }) {
       const terrain = map.getTerrain();
       let moving = false;
       for (const aircraft of aircraftGroup.children) {
-        const { feature, position, velocity, base, ring, line } = aircraft.userData;
-        const seconds = reduceMotion.matches ? 0 : aircraftMotionSeconds(feature.properties, now);
-        moving ||= seconds > 0 && seconds < aircraftMotionLimitSeconds;
-        aircraft.position.copy(position).addScaledVector(velocity, seconds);
+        const { motion, pose, base, ring, line } = aircraft.userData;
+        aircraftPose(motion, now, pose, reduceMotion.matches);
+        moving ||= pose.moving;
+        aircraft.rotation.z = -pose.heading;
         aircraft.scale.setScalar(size);
         base.position.set(aircraft.position.x, aircraft.position.y, 2);
         if (terrain) {

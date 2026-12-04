@@ -3,8 +3,8 @@ import { aircraftLayer } from '../shared/metro-live-layers.mjs';
 export { metroLiveLayers, transportModes } from '../shared/metro-live-layers.mjs';
 
 export const metroRefreshTickMs = 5_000;
-// Allow for the browser's refresh tick and a short fetch delay after the snapshot expires.
-export const aircraftMotionLimitSeconds = (aircraftLayer.interval + 2 * metroRefreshTickMs) / 1_000;
+// Leave room for reporting lag and fetch time beyond the 30-second snapshot period.
+export const aircraftMotionLimitSeconds = 60;
 
 export const congestionBands = [
   { minimum: 0, label: '0–59 s delay', color: '#90dec1' },
@@ -14,8 +14,8 @@ export const congestionBands = [
 
 export function aircraftRefreshAt(result, requestedAt) {
   const fetchedAt = Date.parse(result?.fetchedAt);
-  const base = !result?.reason && Number.isFinite(fetchedAt) ? Math.min(fetchedAt, requestedAt) : requestedAt;
-  return base + aircraftLayer.interval;
+  const expiresAt = Math.min(fetchedAt, requestedAt) + aircraftLayer.interval;
+  return !result?.reason && expiresAt > requestedAt ? expiresAt : requestedAt + aircraftLayer.interval;
 }
 
 export function aircraftMotionSeconds(properties, now) {

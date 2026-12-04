@@ -40,8 +40,8 @@ const roads = [
 export const aircraftLayer = {
   id: 'aircraft', title: 'Live aircraft', topic: 'Movement', live: true, metroLive: true, sceneOnly: true,
   scope: 'Observed airborne aircraft within the Melbourne map extent', keywords: 'planes aviation flight airport altitude 3d',
-  attribution: 'adsb.lol', license: 'ODbL 1.0', licenseUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
-  sourceUrl: 'https://www.adsb.lol/docs/open-data/api', interval: 180_000, staleMinutes: 6, cadence: 'As received by the aircraft network',
+  attribution: 'adsb.fi', license: 'ADSB.fi data terms', licenseUrl: 'https://github.com/adsbfi/opendata#terms',
+  sourceUrl: 'https://adsb.fi/', interval: 30_000, staleMinutes: 1, cadence: 'As received by the aircraft network',
   fields: fields([['altitude', 'Altitude (ft)'], ['altitudeReference', 'Altitude reference'], ['track', 'Track (°)'], ['speed', 'Ground speed (kt)']]),
 };
 
