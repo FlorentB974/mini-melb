@@ -1462,13 +1462,17 @@ function tick() {
 async function start() {
   try {
     map = new maplibregl.Map({ container: 'map', style: basemap(), ...cityStart, maxBounds: metroBounds, minZoom: 8, maxZoom: 19,
-      canvasContextAttributes: { antialias: true }, attributionControl: { compact: true, customAttribution: '<a href="https://data.melbourne.vic.gov.au/explore/">© City of Melbourne</a>' }, cooperativeGestures: false });
+      canvasContextAttributes: { antialias: true }, attributionControl: false, cooperativeGestures: false });
   } catch (error) {
     report('The map needs a browser with WebGL. City layers remain searchable.');
     await refreshCatalog();
     console.warn(error.message);
     return;
   }
+  const sources = $('map-sources');
+  const attribution = new maplibregl.AttributionControl({ compact: false, customAttribution: sources.innerHTML });
+  sources.replaceChildren(attribution.onAdd(map));
+  map.once('remove', () => attribution.onRemove());
   map.getCanvas().setAttribute('aria-label', 'Map of Melbourne and its suburbs. Use arrow keys to pan and plus or minus to zoom.');
   cameraMap = addCameraPins(map, $('camera-popover'));
   renderCatalog();
