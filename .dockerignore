@@ -1,0 +1,9 @@
+**
+!package.json
+!package-lock.json
+!backend.mjs
+!http-server.mjs
+!live/
+!live/**
+!shared/
+!shared/**

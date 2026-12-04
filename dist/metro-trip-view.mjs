@@ -1,3 +1,4 @@
+import { apiUrl } from './api-url.mjs';
 import { emptyCollection } from './city-data.mjs';
 
 const source = 'selected-vehicle-trip';
@@ -144,7 +145,7 @@ export function createVehicleTripView(map, { tag, link, fit, formatTime }) {
     if (!view.trip) view.status.textContent = 'Loading route and stop times…';
     view.retry.hidden = true;
     try {
-      const response = await fetch(`/api/live/trip?${view.query}`, { signal: controller.signal });
+      const response = await fetch(apiUrl(`/api/live/trip?${view.query}`), { signal: controller.signal });
       if (!response.ok) throw new Error('Timetable unavailable');
       const result = await response.json();
       if (current !== view || controller.signal.aborted) return;

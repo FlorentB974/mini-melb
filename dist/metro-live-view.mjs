@@ -1,5 +1,7 @@
+import { apiUrl } from './api-url.mjs';
+
 async function read(path, signal) {
-  const response = await fetch(`/api/live/${path}`, { signal });
+  const response = await fetch(apiUrl(`/api/live/${path}`), { signal });
   if (!response.ok) throw new Error('Source unavailable');
   return response.json();
 }

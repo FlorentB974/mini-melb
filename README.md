@@ -26,6 +26,29 @@ The standalone web server uses `ATLAS_HOST` and `ATLAS_PORT` for its listener, `
 
 Build the web release before starting its server. The web release needs `web.mjs`, `http-server.mjs`, and `web-dist`. The backend release needs `backend.mjs`, `http-server.mjs`, `live`, `shared`, and its Node dependencies. The backend can start before a web release is built. Public map data remains under `/attachments/` and is fetched on demand. When rebuilding a served `web-dist`, the build publishes the new HTML after its assets are available. It retains earlier fingerprinted assets for open tabs.
 
+## Publish the frontend
+
+GitHub Actions publishes the static assets on the `gh-pages` branch. Set the `ATLAS_PUBLIC_API_ORIGIN` repository variable to the live API's HTTPS origin. The workflow applies it to the frontend before deploying. Provider keys belong in the backend environment.
+
+Build the static files from a clean source checkout.
+
+```sh
+npm ci
+npm run build
+```
+
+Publish the contents of `web-dist/` to `gh-pages`. The publishing branch also needs `.github/workflows/pages.yml` and `scripts/configure-public-api.mjs` from the source checkout.
+
+## Run the live backend
+
+Set the provider keys and `ATLAS_PUBLIC_ORIGIN` in the backend's `.env`. Use the frontend's HTTPS origin, including the scheme and hostname. Retain the Compose data volume across releases.
+
+```sh
+docker compose up -d --build
+```
+
+Serve the public API routes through an HTTPS reverse proxy. The standard Compose setup publishes the backend on loopback port 4174. Keep health and diagnostic routes private. The browser origin check limits access from other sites, and proxy rate limits can limit scripted requests.
+
 ## Transport readiness and storage
 
 The map and independent layers open while transport data prepares. The bus, tram, metro and V/Line switches show timetable status and stay disabled while the backend prepares a current index. If the timetable becomes unavailable, those layers pause and resume automatically with the same switch settings. Transport stop locations remain available, and departures return when the timetable is ready. Vehicle and optional feed availability is reported separately.

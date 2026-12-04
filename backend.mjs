@@ -4,11 +4,21 @@ import dotenv from 'dotenv';
 import { runServer } from './http-server.mjs';
 import { createMetroLive } from './live/service.mjs';
 
-export function createBackendServer(options) {
-  const metroLive = createMetroLive(options);
+function getPublicOrigin(value) {
+  if (!value) return null;
+  const url = URL.parse(value);
+  if (url?.protocol !== 'https:' || url.origin !== value) {
+    throw new Error('ATLAS_PUBLIC_ORIGIN must be an HTTPS origin without a path');
+  }
+  return url.origin;
+}
+
+export function createBackendServer({ env = process.env, ...options } = {}) {
+  const publicOrigin = getPublicOrigin(env.ATLAS_PUBLIC_ORIGIN);
+  const metroLive = createMetroLive({ ...options, env });
   const timings = { responses: 0, totalMs: 0, latestMs: null };
   const server = createServer((request, response) => {
-    void serve(request, response, metroLive, timings).catch(() => {
+    void serve(request, response, metroLive, timings, publicOrigin).catch(() => {
       if (response.headersSent) response.destroy();
       else response.writeHead(500).end('Source unavailable');
     });
@@ -24,11 +34,7 @@ export function createBackendServer(options) {
   return server;
 }
 
-async function serve(request, response, metroLive, timings) {
-  if (!['GET', 'HEAD'].includes(request.method)) {
-    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
-    return;
-  }
+async function serve(request, response, metroLive, timings, publicOrigin) {
   let url, pathname;
   try {
     url = new URL(request.url, 'http://localhost');
@@ -37,12 +43,31 @@ async function serve(request, response, metroLive, timings) {
     response.writeHead(400).end('Invalid request');
     return;
   }
+  const apiRoute = pathname === '/api/ready' || pathname.startsWith('/api/live/');
+  const diagnostics = pathname === '/api/live/diagnostics';
+  if (publicOrigin && apiRoute) {
+    response.setHeader('Cache-Control', 'no-store');
+    if (diagnostics) {
+      response.writeHead(404).end('API route unavailable');
+      return;
+    }
+    response.setHeader('Vary', 'Origin');
+    if (request.headers.origin !== publicOrigin) {
+      response.writeHead(403).end('Forbidden');
+      return;
+    }
+    response.setHeader('Access-Control-Allow-Origin', publicOrigin);
+    response.setHeader('Access-Control-Expose-Headers', 'Retry-After');
+  }
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    response.writeHead(405, { Allow: 'GET, HEAD' }).end();
+    return;
+  }
   if (pathname === '/_health') {
     response.writeHead(200, { 'Cache-Control': 'no-store' }).end('OK');
     return;
   }
-  if (pathname === '/api/ready' || pathname.startsWith('/api/live/')) {
-    const diagnostics = pathname === '/api/live/diagnostics';
+  if (apiRoute) {
     if (!diagnostics) {
       const started = performance.now();
       response.once('finish', () => {
