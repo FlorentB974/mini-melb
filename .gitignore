@@ -1,0 +1,11 @@
+.DS_Store
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+/.data/
+.env
+.env.*
+!.env.example
+/web-dist/
+/web-dist-*/

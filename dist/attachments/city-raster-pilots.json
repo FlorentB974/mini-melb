@@ -1,0 +1,167 @@
+{
+  "version": 1,
+  "layers": [
+    {
+      "id": "pilot-aerial",
+      "datasetId": "2018-aerial-imagery-true-ortho",
+      "title": "2018 aerial imagery pilot",
+      "image": "pilot-aerial-2018-cbd.png",
+      "coordinates": [
+        [
+          144.9654900753535,
+          -37.81399654944239
+        ],
+        [
+          144.97300026059455,
+          -37.81399654944239
+        ],
+        [
+          144.97300026059455,
+          -37.819005599149264
+        ],
+        [
+          144.9654900753535,
+          -37.819005599149264
+        ]
+      ],
+      "bounds": [
+        [
+          144.9654900753535,
+          -37.819005599149264
+        ],
+        [
+          144.97300026059455,
+          -37.81399654944239
+        ]
+      ],
+      "captureDate": "2018-05",
+      "scope": "Flinders Street Station, Federation Square and nearby CBD blocks",
+      "attribution": "City of Melbourne · CC BY 4.0",
+      "sourceUrl": "https://data.melbourne.vic.gov.au/explore/dataset/2018-aerial-imagery-true-ortho/information/",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "description": "Historical true-colour orthophotography captured in May 2018.",
+      "opacity": 0.88,
+      "displayCrs": "EPSG:3857",
+      "pixelWidth": 700,
+      "pixelHeight": 591,
+      "changes": "Mosaicked and cropped from the City’s Web Mercator tile cache.",
+      "imageryServiceUrl": "https://tiles.arcgis.com/tiles/KGdHCCUjGBpOPPac/arcgis/rest/services/Imagery_2018/MapServer",
+      "tileLevel": 17,
+      "sourceTiles": [
+        [
+          80427,
+          118316
+        ],
+        [
+          80427,
+          118317
+        ],
+        [
+          80427,
+          118318
+        ],
+        [
+          80427,
+          118319
+        ],
+        [
+          80428,
+          118316
+        ],
+        [
+          80428,
+          118317
+        ],
+        [
+          80428,
+          118318
+        ],
+        [
+          80428,
+          118319
+        ],
+        [
+          80429,
+          118316
+        ],
+        [
+          80429,
+          118317
+        ],
+        [
+          80429,
+          118318
+        ],
+        [
+          80429,
+          118319
+        ],
+        [
+          80430,
+          118316
+        ],
+        [
+          80430,
+          118317
+        ],
+        [
+          80430,
+          118318
+        ],
+        [
+          80430,
+          118319
+        ]
+      ]
+    },
+    {
+      "id": "pilot-dsm",
+      "datasetId": "digital-surface-model",
+      "title": "2018 surface elevation pilot",
+      "image": "pilot-dsm-2018-cbd.png",
+      "coordinates": [
+        [
+          144.9654900753535,
+          -37.81399654944239
+        ],
+        [
+          144.97300026059455,
+          -37.81399654944239
+        ],
+        [
+          144.97300026059455,
+          -37.819005599149264
+        ],
+        [
+          144.9654900753535,
+          -37.819005599149264
+        ]
+      ],
+      "bounds": [
+        [
+          144.9654900753535,
+          -37.819005599149264
+        ],
+        [
+          144.97300026059455,
+          -37.81399654944239
+        ]
+      ],
+      "captureDate": "2018-05",
+      "scope": "Flinders Street Station, Federation Square and nearby CBD blocks",
+      "attribution": "City of Melbourne · CC BY 4.0",
+      "sourceUrl": "https://data.melbourne.vic.gov.au/explore/dataset/digital-surface-model/information/",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "description": "Shaded relief of roofs, vegetation and ground. Blue-green shows lower elevations and tan shows higher surfaces. The source measures elevation in metres relative to the Australian Height Datum (AHD).",
+      "opacity": 0.88,
+      "displayCrs": "EPSG:3857",
+      "pixelWidth": 700,
+      "pixelHeight": 591,
+      "changes": "Reprojected, averaged to the pilot grid, cropped and rendered with elevation tint and hillshade.",
+      "archiveUrl": "https://s3-ap-southeast-2.amazonaws.com/gis-opendata-com/2018-DSM/CoM_DSM_2018.zip",
+      "archiveMember": "COM_E7.tif",
+      "sourceCrs": "EPSG:32755",
+      "elevationUnits": "metres AHD"
+    }
+  ]
+}
