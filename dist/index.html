@@ -4,9 +4,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#16132b">
+    <meta name="mini-melb-api-origin" content="">
     <meta name="description" content="Explore the City of Melbourne and surrounding suburbs through open data on transport, parks, schools and civic infrastructure.">
     <title>mini-melb</title>
-    <link rel="icon" href="data:,">
+    <link rel="icon" href="./attachments/mini-melb-icon.png" type="image/png" sizes="48x48">
     <link rel="stylesheet" href="./vendor/maplibre-gl.css">
     <link rel="stylesheet" href="./styles.css">
     <script type="importmap">
@@ -30,7 +31,16 @@
           <time id="clock" aria-label="Melbourne local time"></time>
         </div>
         <button class="control live-toggle" id="live-toggle" type="button" aria-label="Live view" aria-controls="layer-panel" aria-pressed="false"><span aria-hidden="true"></span>Live</button>
-        <button class="control scene-toggle" id="scene-toggle" type="button" aria-label="3D buildings and terrain" title="Toggle 3D buildings and terrain" aria-pressed="false" disabled><span class="cube-icon" aria-hidden="true"></span>3D</button>
+        <div class="scene-control" id="scene-control">
+          <button class="control scene-toggle" id="scene-toggle" type="button" aria-label="3D buildings and terrain" aria-describedby="scene-warning-message" aria-pressed="false" disabled><span class="cube-icon" aria-hidden="true"></span>3D</button>
+          <button class="scene-warning" id="scene-warning" type="button" aria-label="3D warning" aria-describedby="scene-warning-message" popovertarget="scene-warning-message" hidden>
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M7.1 2.5a1 1 0 0 1 1.8 0l5.6 10a1 1 0 0 1-.9 1.5H2.4a1 1 0 0 1-.9-1.5z"/>
+              <path d="M8 6v3m0 2.25v.1"/>
+            </svg>
+          </button>
+          <p class="scene-warning-tip" id="scene-warning-message" popover="auto" role="tooltip"></p>
+        </div>
         <button class="control layer-toggle" id="layer-toggle" type="button" aria-controls="layer-panel" aria-expanded="true"><span class="layer-icon" aria-hidden="true"></span>Layers</button>
       </header>
 
@@ -75,10 +85,14 @@
         <div class="camera-player"></div>
         <footer><a target="_blank" rel="noreferrer"></a></footer>
       </section>
-      <section class="panel heat-legend" id="heat-legend" aria-label="Map overlay legend" hidden></section>
+      <section class="panel heat-legend" id="heat-legend" aria-label="Map overlay legend" hidden>
+        <button class="heat-legend-toggle" type="button" id="heat-legend-toggle" aria-expanded="false" aria-controls="heat-legend-items">Legend</button>
+        <div class="heat-legend-items" id="heat-legend-items"></div>
+      </section>
       <noscript><p class="map-message">Enable JavaScript to explore the map.</p></noscript>
       <div class="map-message" id="map-message" role="status" hidden></div>
       <p class="sr-only" id="announcement" role="status" aria-live="polite"></p>
+      <p class="sr-only" id="scene-warning-announcement" role="status"></p>
       <p class="sr-only" id="timetable-announcement" role="status"></p>
     </main>
   </body>

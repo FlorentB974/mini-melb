@@ -1,3 +1,4 @@
+import { readJsonAttachment } from './attachments.mjs';
 import { emptyCollection } from './city-data.mjs';
 
 export { metroBounds } from '../shared/metro-coordinates.mjs';
@@ -57,7 +58,7 @@ export function createMetroLoader({ fetchImpl = fetch, bbox = feature => globalT
     if (!features || force) {
       const response = await fetchImpl(`./attachments/metro/${layer.metro}.json.gz`, { signal });
       if (!response.ok) throw new Error(`Metro dataset unavailable (HTTP ${response.status})`);
-      const collection = await response.json();
+      const collection = await readJsonAttachment(response);
       if (collection.type !== 'FeatureCollection') throw new Error('Metro dataset is not a feature collection');
       features = collection.features.map(feature => ({ feature, bounds: layer.viewport ? bbox(feature) : null }));
       cache.set(layer.id, features);

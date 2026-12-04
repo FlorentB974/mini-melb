@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { appendFile, cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { appendFile, cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createBackendServer } from '../backend.mjs';
+import { readJsonAttachment } from '../dist/attachments.mjs';
 import { buildWeb } from '../scripts/build-web.mjs';
 import { createWebServer } from '../web.mjs';
 
@@ -33,7 +34,7 @@ test('the built map revalidates HTML and serves its modules, worker, font and ma
   assert.equal(unchanged.status, 304);
   assert.equal(await unchanged.text(), '');
   const app = html.match(/\bsrc="([^"\s]+\/atlas\.mjs)"/)?.[1];
-  assert.match(app, /^\/assets\/[a-f0-9]{64}\//);
+  assert.match(app, /^\.\/assets\/[a-f0-9]{64}\//);
   const map = new URL('./', new URL(app, origin));
   for (const [path, mime] of [
     ['atlas.mjs', 'text/javascript'], ['styles.css', 'text/css'], ['vendor/maplibre-gl.mjs', 'text/javascript'],
@@ -50,7 +51,7 @@ test('the built map revalidates HTML and serves its modules, worker, font and ma
   assert.equal(transport.status, 200);
   assert.equal(transport.headers.get('content-encoding'), 'gzip');
   assert.equal(transport.headers.get('cache-control'), 'no-cache');
-  assert.equal((await transport.json()).type, 'FeatureCollection');
+  assert.equal((await readJsonAttachment(transport)).type, 'FeatureCollection');
   const archive = `${origin}/attachments/buildings/melbourne-2026-11-18.pmtiles`;
   const header = await fetch(archive, { headers: { Range: 'bytes=0-6' } });
   assert.equal(header.status, 206);
@@ -62,8 +63,30 @@ test('the built map revalidates HTML and serves its modules, worker, font and ma
   assert.match(missing.headers.get('content-range'), /^bytes \*\/\d+$/);
   const recent = await fetch(`${origin}/attachments/buildings/recent-completions.json.gz`);
   assert.equal(recent.status, 200);
-  const { features } = await recent.json();
+  const { features } = await readJsonAttachment(recent);
   assert.ok(features.some(({ properties }) => properties.development_key === 'X0015601' && properties.completion_year === 2026));
+});
+
+test('the Pages artifact uses project-relative assets and can decode a gzip attachment served as a file', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'mini-melb-pages-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await assert.rejects(buildWeb(root, { apiOrigin: 'http://api.example.test' }), /must be an HTTPS origin/);
+  await buildWeb(root, { apiOrigin: 'https://api.example.test/' });
+
+  const html = await readFile(join(root, 'index.html'), 'utf8');
+  assert.match(html, /name="mini-melb-api-origin" content="https:\/\/api\.example\.test"/);
+  const project = new URL('https://example.github.io/mini-melb/');
+  for (const path of [
+    html.match(/\bsrc="([^"\s]+\/atlas\.mjs)"/)?.[1],
+    html.match(/"fflate":"([^"\s]+\/fflate\.mjs)"/)?.[1],
+  ]) {
+    const asset = new URL(path, project);
+    assert.match(asset.pathname, /^\/mini-melb\/assets\/[a-f0-9]{64}\//);
+    assert.ok((await readFile(join(root, asset.pathname.slice(project.pathname.length)))).length > 0);
+  }
+  const bytes = await readFile(join(root, 'attachments', 'metro', 'transport.json.gz'));
+  const response = new Response(bytes, { headers: { 'Content-Type': 'application/gzip' } });
+  assert.equal((await readJsonAttachment(response)).type, 'FeatureCollection');
 });
 
 test('the web entry point stays live and gives same-origin API clients retry guidance when the backend is down', async t => {
@@ -104,24 +127,24 @@ test('a rebuild keeps readiness and previously published assets reachable throug
   const origin = await listen(t, createWebServer({ backendUrl, root }));
   const app = html => html.match(/\bsrc="([^"\s]+\/atlas\.mjs)"/)?.[1];
   const previous = app(await (await fetch(origin)).text());
-  const previousAsset = await (await fetch(`${origin}${previous}`)).text();
+  const previousAsset = await (await fetch(new URL(previous, origin))).text();
   await appendFile(join(source, 'atlas.mjs'), '\n// Second release\n');
   let finished = false;
   const rebuilding = buildWeb(root, { source }).finally(() => { finished = true; });
   try {
     do {
-      const [page, ready, oldAsset] = await Promise.all([fetch(origin), fetch(`${origin}/api/ready`), fetch(`${origin}${previous}`)]);
+      const [page, ready, oldAsset] = await Promise.all([fetch(origin), fetch(`${origin}/api/ready`), fetch(new URL(previous, origin))]);
       assert.equal(page.status, 200);
       assert.equal(ready.status, 503);
       assert.equal((await ready.json()).reason, 'configuration');
       assert.equal(await oldAsset.text(), previousAsset);
-      const currentAsset = await fetch(`${origin}${app(await page.text())}`);
+      const currentAsset = await fetch(new URL(app(await page.text()), origin));
       assert.equal(currentAsset.status, 200);
       await currentAsset.text();
     } while (!finished);
   } finally { await rebuilding; }
   const current = app(await (await fetch(origin)).text());
   assert.notEqual(current, previous);
-  assert.match(await (await fetch(`${origin}${current}`)).text(), /Second release/);
-  assert.equal(await (await fetch(`${origin}${previous}`)).text(), previousAsset);
+  assert.match(await (await fetch(new URL(current, origin))).text(), /Second release/);
+  assert.equal(await (await fetch(new URL(previous, origin))).text(), previousAsset);
 });

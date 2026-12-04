@@ -131,6 +131,7 @@ function setLayerPanel(open, moveFocus = false) {
 const isLiveView = () => !directory && filter === 'live';
 const liveLayers = () => [...layers.values()].filter(layer => layer.live && (layer.heat || layer.metroLive));
 const isSensorHeat = layer => Boolean(layer.liveFeed?.label);
+const isMovementHeat = layer => layer.topic === 'Movement' && Boolean(layer.heat);
 const reportKey = layer => layer.sourceId ?? layer.id;
 const timetablePending = layer => Boolean(layer.mode) && timetable.phase !== 'ready';
 
@@ -179,7 +180,7 @@ function closeLiveStatus() {
   return Boolean(tooltip);
 }
 
-function positionLiveStatus(dot, tooltip) {
+function positionStatusPopover(dot, tooltip) {
   const anchor = dot.getBoundingClientRect();
   const { width, height } = tooltip.getBoundingClientRect();
   const gap = 4;
@@ -187,6 +188,31 @@ function positionLiveStatus(dot, tooltip) {
   tooltip.style.top = `${anchor.bottom + gap + height > window.innerHeight - 8
     ? Math.max(8, anchor.top - gap - height) : anchor.bottom + gap}px`;
   tooltip.style.visibility = 'visible';
+}
+
+function bindStatusPopover(trigger, tooltip, hoverArea = trigger) {
+  let closeTimer;
+  const closeSoon = () => {
+    clearTimeout(closeTimer);
+    closeTimer = setTimeout(() => {
+      if (tooltip.matches(':popover-open') && !tooltip.matches(':hover') &&
+          !hoverArea.matches(':hover, :focus-visible, :has(:focus-visible)')) tooltip.hidePopover();
+    }, 150);
+  };
+  const show = () => {
+    clearTimeout(closeTimer);
+    if (!trigger.hidden && !tooltip.matches(':popover-open')) tooltip.showPopover();
+  };
+  hoverArea.addEventListener('pointerover', event => { if (event.pointerType === 'mouse') show(); });
+  hoverArea.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') closeSoon(); });
+  hoverArea.addEventListener('focusin', ({ target }) => { if (target.matches(':focus-visible')) show(); });
+  hoverArea.addEventListener('focusout', closeSoon);
+  tooltip.addEventListener('pointerenter', () => clearTimeout(closeTimer));
+  tooltip.addEventListener('pointerleave', closeSoon);
+  tooltip.addEventListener('beforetoggle', () => { tooltip.style.visibility = 'hidden'; });
+  tooltip.addEventListener('toggle', () => {
+    if (tooltip.matches(':popover-open')) positionStatusPopover(hoverArea, tooltip);
+  });
 }
 
 function liveStatusIndicator(layer) {
@@ -199,27 +225,7 @@ function liveStatusIndicator(layer) {
   dot.setAttribute('aria-label', `Source status for ${layer.title}`);
   dot.setAttribute('aria-describedby', tooltip.id);
   dot.setAttribute('popovertarget', tooltip.id);
-  let closeTimer;
-  const closeSoon = () => {
-    clearTimeout(closeTimer);
-    closeTimer = setTimeout(() => {
-      if (tooltip.matches(':popover-open') && !tooltip.matches(':hover') && !dot.matches(':hover, :focus-visible')) tooltip.hidePopover();
-    }, 150);
-  };
-  const show = () => {
-    clearTimeout(closeTimer);
-    if (!tooltip.matches(':popover-open')) tooltip.showPopover();
-  };
-  dot.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') show(); });
-  dot.addEventListener('pointerleave', event => { if (event.pointerType === 'mouse') closeSoon(); });
-  dot.addEventListener('focus', () => { if (dot.matches(':focus-visible')) show(); });
-  dot.addEventListener('blur', closeSoon);
-  tooltip.addEventListener('pointerenter', () => clearTimeout(closeTimer));
-  tooltip.addEventListener('pointerleave', closeSoon);
-  tooltip.addEventListener('beforetoggle', () => { tooltip.style.visibility = 'hidden'; });
-  tooltip.addEventListener('toggle', () => {
-    if (tooltip.matches(':popover-open')) positionLiveStatus(dot, tooltip);
-  });
+  bindStatusPopover(dot, tooltip);
   return [dot, tooltip];
 }
 
@@ -278,7 +284,7 @@ function refreshStatus(layer, row) {
     if (latest) tooltip.append(tag('p', `Latest observation · ${formatDate(latest, true)}`));
     tooltip.append(tag('p', `Reporting cadence · ${layer.liveFeed?.cadence ?? layer.cadence}`));
     if (note) tooltip.append(tag('p', note));
-    if (tooltip.matches(':popover-open')) positionLiveStatus(dot, tooltip);
+    if (tooltip.matches(':popover-open')) positionStatusPopover(dot, tooltip);
     return;
   }
   if (layer.metroLive) {
@@ -325,7 +331,7 @@ function renderRow(layer) {
     name.append(tag('span', '', 'layer-status'));
     row.append(name);
   }
-  if (layer.heat) {
+  if (layer.heat && !isMovementHeat(layer)) {
     const heat = tag('button', sensorHeat ? null : 'Heat', sensorHeat ? 'sensor-switch' : 'heat-mode');
     heat.type = 'button';
     heat.setAttribute('aria-label', sensorHeat ? `Show ${layer.title} on map` : `Heat map for ${layer.heat.title}`);
@@ -991,7 +997,22 @@ function renderHeatLegend() {
     items.push(item);
   }
   $('heat-legend').hidden = !items.length;
-  $('heat-legend').replaceChildren(...items);
+  $('heat-legend-items').replaceChildren(...items);
+}
+
+function enableHeat(layer) {
+  for (const id of heatEnabled) {
+    if (id === layer.id) continue;
+    const previous = layers.get(id);
+    if (!previous || isSensorHeat(previous) !== isSensorHeat(layer)) continue;
+    heatEnabled.delete(id);
+    if (active.get(id)?.heatOnly) toggleLayer(previous, false);
+    else if (active.has(id)) {
+      putHeat(previous);
+      updateRow(previous);
+    }
+  }
+  heatEnabled.add(layer.id);
 }
 
 function toggleHeat(layer) {
@@ -1000,17 +1021,7 @@ function toggleHeat(layer) {
     heatEnabled.delete(layer.id);
     if (active.get(layer.id)?.heatOnly) toggleLayer(layer, false);
   } else {
-    for (const id of heatEnabled) {
-      const previous = layers.get(id);
-      if (!previous || isSensorHeat(previous) !== isSensorHeat(layer)) continue;
-      heatEnabled.delete(id);
-      if (active.get(id)?.heatOnly) toggleLayer(previous, false);
-      else if (active.has(id)) {
-        putHeat(previous);
-        updateRow(previous);
-      }
-    }
-    heatEnabled.add(layer.id);
+    enableHeat(layer);
     if (!active.has(layer.id)) toggleLayer(layer, true, { heatOnly: isSensorHeat(layer) || isLiveView() });
   }
   if (map?.getSource(sourceKey(layer.id))) putHeat(layer);
@@ -1242,12 +1253,15 @@ async function refreshLayer(layer, { force = false } = {}) {
 
 function toggleLayer(layer, enabled, { heatOnly = false } = {}) {
   if (enabled && timetablePending(layer)) return;
+  const movementHeat = isMovementHeat(layer);
   if (enabled) {
-    const state = { heatOnly, ...(layer.forecast ? { forecastLocation: mapForecastLocation() } : {}) };
+    if (movementHeat) enableHeat(layer);
+    const state = { heatOnly: heatOnly || movementHeat, ...(layer.forecast ? { forecastLocation: mapForecastLocation() } : {}) };
     active.set(layer.id, state);
     if (layer.sceneOnly) void enableAircraft(layer, state);
     else void refreshLayer(layer);
   } else {
+    if (movementHeat) heatEnabled.delete(layer.id);
     active.get(layer.id)?.controller?.abort();
     active.delete(layer.id);
     if (map?.getStyle()) removeLayer(layer.id);
@@ -1332,6 +1346,18 @@ function fitVehicleRoute(data) {
     duration: reduceMotion.matches ? 0 : 650 });
 }
 
+function setSceneWarning(message = '') {
+  const tooltip = $('scene-warning-message');
+  if (message === tooltip.textContent) return;
+  const badge = $('scene-warning');
+  const restoreFocus = !message && document.activeElement === badge;
+  badge.hidden = !message;
+  tooltip.textContent = message;
+  $('scene-warning-announcement').textContent = message;
+  if (!message) tooltip.hidePopover();
+  if (restoreFocus) $('scene-toggle').focus();
+}
+
 function airspaceZoom() {
   return 11 + Math.log2(Math.max(320, map.getCanvas().clientHeight) / 650);
 }
@@ -1343,8 +1369,7 @@ async function ensureScene() {
   sceneOpening = import('./scene-3d.mjs').then(({ openCityScene }) => {
     flatCamera = { pitch: map.getPitch(), bearing: map.getBearing() };
     scene = openCityScene(map, { boundary: cityBoundary, reduceMotion, onTileError(failed) {
-      if (failed) report('Some 3D data could not load. Toggle 3D to retry.', 'buildings');
-      else if ($('map-message').dataset.source === 'buildings') report('');
+      setSceneWarning(failed ? 'Some 3D data could not load. Toggle 3D to retry.' : '');
     } });
     atlas.dataset.view = '3d';
     return scene;
@@ -1389,6 +1414,7 @@ async function enableAircraft(layer, state, { focusView = true } = {}) {
 
 async function toggleBuildings() {
   const button = $('scene-toggle');
+  setSceneWarning();
   buildingsOn = !buildingsOn;
   if (!buildingsOn) {
     scene.hideBuildings();
@@ -1411,7 +1437,7 @@ async function toggleBuildings() {
     buildingsOn = false;
     scene?.hideBuildings();
     closeSceneIfIdle();
-    report('The 3D buildings could not load. Try the 3D control again.', 'buildings');
+    setSceneWarning('The 3D buildings could not load. Try the 3D control again.');
     console.warn(error.message);
   } finally {
     button.disabled = false;
@@ -1495,7 +1521,10 @@ async function start() {
 
 $('layer-search').addEventListener('input', renderCatalog);
 $('layer-list').addEventListener('scroll', closeLiveStatus);
-window.addEventListener('resize', closeLiveStatus);
+window.addEventListener('resize', () => {
+  closeLiveStatus();
+  $('scene-warning-message').hidePopover();
+});
 function setLayerView(nextDirectory, nextFilter) {
   directory = nextDirectory;
   filter = nextFilter;
@@ -1515,6 +1544,10 @@ for (const button of document.querySelectorAll('[data-directory]')) {
   button.addEventListener('click', () => setLayerView(button.dataset.directory === 'true', 'all'));
 }
 $('scene-toggle').addEventListener('click', () => void toggleBuildings());
+bindStatusPopover($('scene-warning'), $('scene-warning-message'), $('scene-control'));
+$('heat-legend-toggle').addEventListener('click', ({ currentTarget }) => {
+  currentTarget.setAttribute('aria-expanded', String(currentTarget.getAttribute('aria-expanded') === 'false'));
+});
 for (const button of document.querySelectorAll('[data-filter]')) {
   button.addEventListener('click', () => setLayerView(false, button.dataset.filter));
 }
@@ -1549,6 +1582,12 @@ $('refresh').addEventListener('click', async () => {
 });
 document.addEventListener('keydown', event => {
   if (event.key !== 'Escape') return;
+  const sceneWarning = $('scene-warning-message');
+  if (sceneWarning.matches(':popover-open')) {
+    sceneWarning.hidePopover();
+    event.preventDefault();
+    return;
+  }
   if (closeLiveStatus()) {
     event.preventDefault();
     return;

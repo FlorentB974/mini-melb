@@ -84,6 +84,48 @@ test('the web entry reports missing transport configuration while both processes
   }
 });
 
+test('the public API requires the configured browser Origin and keeps diagnostics private', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'melb-public-api-'));
+  const origin = 'https://example.github.io';
+  const address = await listen(t, createBackendServer({
+    env: { ATLAS_PUBLIC_ORIGIN: origin, ATLAS_DATA_DIR: directory },
+    timetable: { url: 'http://127.0.0.1:1' },
+  }));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+
+  for (const [path, status] of [['/api/ready', 503], ['/api/live/trams', 200]]) {
+    const allowed = await fetch(address + path, { headers: { Origin: origin } });
+    assert.equal(allowed.status, status);
+    assert.equal(allowed.headers.get('Access-Control-Allow-Origin'), origin);
+    assert.equal(allowed.headers.get('Access-Control-Expose-Headers'), 'Retry-After');
+    assert.equal(allowed.headers.get('Vary'), 'Origin');
+    const body = await allowed.json();
+    if (status === 503) assert.equal(allowed.headers.get('Retry-After'), String(body.retryAfterSeconds));
+
+    for (const headers of [{}, { Origin: 'https://another.github.io' }]) {
+      const blocked = await fetch(address + path, { headers });
+      assert.equal(blocked.status, 403);
+      assert.equal(blocked.headers.get('Access-Control-Allow-Origin'), null);
+      assert.equal(blocked.headers.get('Vary'), 'Origin');
+      await blocked.text();
+    }
+  }
+
+  for (const headers of [{}, { Origin: origin }]) {
+    const diagnostics = await fetch(address + '/api/live/diagnostics', { headers });
+    assert.equal(diagnostics.status, 404);
+    await diagnostics.text();
+  }
+  const health = await fetch(address + '/_health');
+  assert.equal(health.status, 200);
+  assert.equal(await health.text(), 'OK');
+});
+
+test('the public API rejects a Pages URL that includes a project path', () => {
+  assert.throws(() => createBackendServer({ env: { ATLAS_PUBLIC_ORIGIN: 'https://example.github.io/mini-melb/' } }),
+    /ATLAS_PUBLIC_ORIGIN must be an HTTPS origin without a path/);
+});
+
 test('a tram layer plots reported metro positions with their own observation time', async t => {
   const get = await serve(t, {
     positionModes: ['tram'],

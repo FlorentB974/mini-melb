@@ -1,3 +1,5 @@
+import { apiUrl } from './api-url.mjs';
+
 const checkIntervalMs = 5_000;
 const maxDelayMs = 2_147_483_647;
 
@@ -43,7 +45,7 @@ export function watchTimetable({ onStatus }) {
     clearTimeout(timer);
     let response, body;
     try {
-      response = await fetch('/api/ready', { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
+      response = await fetch(apiUrl('/api/ready'), { cache: 'no-store', signal: AbortSignal.timeout(5_000) });
       body = await response.json();
     } catch {
       // A dropped connection or invalid response is retried with backoff.

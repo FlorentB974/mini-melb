@@ -1,3 +1,4 @@
+import { readJsonAttachment } from './attachments.mjs';
 import { cityBuildingFeature } from './building-data.mjs';
 import { addProtocol } from './vendor/maplibre-gl.mjs';
 import { Protocol } from './vendor/pmtiles.mjs';
@@ -9,8 +10,8 @@ const citySource = 'city-buildings';
 const recentSource = 'recent-city-buildings';
 const metroSource = 'metro-buildings';
 const terrainSource = 'mini-melb-terrain';
-const metroTiles = new URL('/attachments/buildings/melbourne-2026-11-18.pmtiles', import.meta.url);
-const cityTiles = new URL('/attachments/buildings/', import.meta.url);
+const cityTiles = new URL('./attachments/buildings/', document.baseURI);
+const metroTiles = new URL('melbourne-2026-11-18.pmtiles', cityTiles);
 const metroZoom = 14;
 const number = name => ['number', ['get', name], 0];
 const fill = features => ({ type: 'FeatureCollection', features });
@@ -23,7 +24,7 @@ function intersects(a, b) {
 async function readCity(file, signal) {
   const response = await fetch(new URL(file, cityTiles), { signal });
   if (!response.ok) throw new Error(`City building request returned HTTP ${response.status}`);
-  return response.json();
+  return readJsonAttachment(response);
 }
 
 function extrusion(id, source, base, top, options = {}) {

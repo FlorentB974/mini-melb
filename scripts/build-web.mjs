@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { configurePublicApiOrigin } from './configure-public-api.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const shared = join(root, 'shared');
@@ -46,7 +47,9 @@ async function copyAttachments(source, destination) {
   await copyFile(join(shared, 'transport-stops.json.gz'), join(destination, 'attachments', 'metro', 'transport.json.gz'));
 }
 
-export async function buildWeb(output = artifact, { source = join(root, 'dist') } = {}) {
+export async function buildWeb(output = artifact, { source = join(root, 'dist'), apiOrigin = '' } = {}) {
+  const template = await readFile(join(source, 'index.html'), 'utf8');
+  const page = configurePublicApiOrigin(template, apiOrigin);
   const files = new Map();
   for (const name of await filenames(source, /\.(?:mjs|css)$/)) files.set(`map/${name}`, join(source, name));
   for (const name of await filenames(join(source, 'fonts'), /\.(?:woff2|txt)$/)) files.set(`map/fonts/${name}`, join(source, 'fonts', name));
@@ -60,9 +63,8 @@ export async function buildWeb(output = artifact, { source = join(root, 'dist') 
   for (const [index, path] of paths.entries()) hash.update(JSON.stringify([path, contents[index].length])).update(contents[index]);
   const fingerprint = hash.digest('hex');
   const assets = `assets/${fingerprint}`;
-  const template = await readFile(join(source, 'index.html'), 'utf8');
-  const html = template.replace(/"\.\/([\w./-]+)"/g, (match, path) =>
-    files.has(`map/${path}`) ? `"/${assets}/map/${path}"` : match);
+  const html = page.replace(/"\.\/([\w./-]+)"/g, (match, path) =>
+      files.has(`map/${path}`) ? `"./${assets}/map/${path}"` : match);
 
   await mkdir(dirname(output), { recursive: true });
   const staging = await mkdtemp(`${output}-`);
@@ -86,4 +88,4 @@ export async function buildWeb(output = artifact, { source = join(root, 'dist') 
   }
 }
 
-if (import.meta.main) await buildWeb();
+if (import.meta.main) await buildWeb(undefined, { apiOrigin: process.env.ATLAS_PUBLIC_API_ORIGIN });
