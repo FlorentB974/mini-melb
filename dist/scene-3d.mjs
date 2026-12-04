@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aircraftMotionSeconds } from './metro-live.mjs';
+import { aircraftMotionLimitSeconds, aircraftMotionSeconds } from './metro-live.mjs';
 import { MercatorCoordinate } from './vendor/maplibre-gl.mjs';
 import { lngLatAtLocalPosition, local, mapRay, units, world } from './map-3d-space.mjs';
 import { createBuildingView } from './building-view.mjs';
@@ -82,7 +82,7 @@ export function openCityScene(map, { boundary, reduceMotion, onTileError }) {
       for (const aircraft of aircraftGroup.children) {
         const { feature, position, velocity, base, ring, line } = aircraft.userData;
         const seconds = reduceMotion.matches ? 0 : aircraftMotionSeconds(feature.properties, now);
-        moving ||= seconds > 0 && seconds < 60;
+        moving ||= seconds > 0 && seconds < aircraftMotionLimitSeconds;
         aircraft.position.copy(position).addScaledVector(velocity, seconds);
         aircraft.scale.setScalar(size);
         base.position.set(aircraft.position.x, aircraft.position.y, 2);

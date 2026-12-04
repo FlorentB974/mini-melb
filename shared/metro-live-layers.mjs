@@ -37,7 +37,7 @@ const roads = [
     keywords: 'traffic works planned disruptions closures event lanes', fields: disruptionFields, color: '#e0ad6a', cadence: 'Every 30 minutes' },
 ].map(layer => ({ ...transport, ...layer, live: true, metroLive: true, sourceUrl: `https://opendata.transport.vic.gov.au/dataset/${layer.dataset}` }));
 
-const aircraft = {
+export const aircraftLayer = {
   id: 'aircraft', title: 'Live aircraft', topic: 'Movement', live: true, metroLive: true, sceneOnly: true,
   scope: 'Observed airborne aircraft within the Melbourne map extent', keywords: 'planes aviation flight airport altitude 3d',
   attribution: 'adsb.lol', license: 'ODbL 1.0', licenseUrl: 'https://opendatacommons.org/licenses/odbl/1-0/',
@@ -53,4 +53,4 @@ const airQuality = {
   fields: fields([['siteType', 'Station type']]),
 };
 
-export const metroLiveLayers = [...transitLayers, ...roads, aircraft, airQuality, ...regionalConditionsLayers];
+export const metroLiveLayers = [...transitLayers, ...roads, aircraftLayer, airQuality, ...regionalConditionsLayers];

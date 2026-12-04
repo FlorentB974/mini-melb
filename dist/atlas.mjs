@@ -6,7 +6,7 @@ import { drawDatasetDetails, drawDatasetDirectory } from './dataset-view.mjs';
 import { liveFreshness } from './live-data.mjs';
 import { addCameraPins } from './camera-view.mjs';
 import { createMetroLoader, metroBounds, metroLayers, suburbLayerId } from './metro-data.mjs';
-import { congestionBands, metroLiveLayers, transportModes } from './metro-live.mjs';
+import { aircraftRefreshAt, congestionBands, metroLiveLayers, metroRefreshTickMs, transportModes } from './metro-live.mjs';
 import { officialConditionsLinks } from './regional-conditions.mjs';
 import { livePointSymbol } from './metro-icons.mjs';
 import { drawDepartures, loadMetroLiveLayer, metroStatus } from './metro-live-view.mjs';
@@ -1610,11 +1610,15 @@ function refreshMetroLayers() {
   vehicleTrip?.refresh();
   const now = Date.now();
   for (const layer of activeLayers()) {
+    if (!layer.metroLive) continue;
     const state = active.get(layer.id);
-    if (layer.metroLive && now - (state.requestedAt ?? 0) >= layer.interval) void refreshLayer(layer, { force: true });
+    const requestedAt = state.requestedAt ?? 0;
+    const refreshAt = layer.id === 'aircraft' ? aircraftRefreshAt(state.error ? null : state.result, requestedAt)
+      : requestedAt + layer.interval;
+    if (now >= refreshAt) void refreshLayer(layer, { force: true });
   }
 }
-setInterval(refreshMetroLayers, 5_000);
+setInterval(refreshMetroLayers, metroRefreshTickMs);
 
 function updateTimetable({ phase, receivedBytes, totalBytes }) {
   let message = timetableMessages[phase];

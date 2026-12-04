@@ -11,7 +11,7 @@ import { strToU8, zipSync } from 'fflate';
 import gtfs from 'gtfs-realtime-bindings';
 import { createBackendServer } from '../backend.mjs';
 import { createWebServer } from '../web.mjs';
-import { aircraftMotionSeconds } from '../dist/metro-live.mjs';
+import { aircraftMotionSeconds, aircraftRefreshAt } from '../dist/metro-live.mjs';
 import { railPose, updateRailMotion, vehicleBearing } from '../dist/rail-motion.mjs';
 import { railPathNear } from '../live/route-match.mjs';
 
@@ -803,13 +803,45 @@ test('the aircraft layer uses measured positions and declares the reported altit
   assert.equal((await get('aircraft?bbox=145.1,-37.9,145.2,-37.7')).status, 'empty');
 });
 
+test('aircraft still move when a newly opened map receives a cached snapshot near its next refresh', async t => {
+  let clock = now;
+  let upstreamCalls = 0;
+  const get = await serve(t, { now: () => clock, fetchImpl: async () => {
+    upstreamCalls++;
+    return Response.json({ now: clock, ac: [{ hex: 'abc', lon: 144.96, lat: -37.81, alt_baro: 2_000,
+      seen_pos: 1, track: 80, gs: 210 }] });
+  } });
+  const first = await get('aircraft');
+  clock += 166_000;
+  const cached = await get('aircraft');
+  assert.equal(cached.fetchedAt, first.fetchedAt);
+  assert.equal(upstreamCalls, 1);
+  const { properties } = cached.collection.features[0];
+  assert.equal(aircraftMotionSeconds(properties, clock), 167);
+  assert.equal(aircraftMotionSeconds(properties, clock + 1_000), 168);
+  const refreshAt = aircraftRefreshAt(cached, clock);
+  assert.equal(refreshAt, now + 180_000);
+  clock = refreshAt;
+  const refreshed = await get('aircraft');
+  assert.equal(upstreamCalls, 2);
+  assert.equal(aircraftMotionSeconds(refreshed.collection.features[0].properties, clock), 1);
+});
+
 test('aircraft motion is bounded by the observation age and freezes when reports are delayed', () => {
   const properties = { atlasStatus: 'current', atlasObserved: new Date(now - 12_000).toISOString(), track: 0, speed: 210 };
   assert.equal(aircraftMotionSeconds(properties, now), 12);
-  assert.equal(aircraftMotionSeconds(properties, now + 80_000), 60);
+  assert.equal(aircraftMotionSeconds(properties, now + 173_000), 185);
+  assert.equal(aircraftMotionSeconds(properties, now + 210_000), 190);
   assert.equal(aircraftMotionSeconds(properties, now - 30_000), 0);
   assert.equal(aircraftMotionSeconds({ ...properties, atlasStatus: 'stale' }, now), 0);
   assert.equal(aircraftMotionSeconds({ ...properties, track: null }, now), 0);
+});
+
+test('failed aircraft refreshes retry on the normal interval even with an old cached snapshot', () => {
+  const requestedAt = now + 180_000;
+  const unavailable = { fetchedAt: new Date(now).toISOString(), reason: 'rate-limited' };
+  assert.equal(aircraftRefreshAt(unavailable, requestedAt), requestedAt + 180_000);
+  assert.equal(aircraftRefreshAt(null, requestedAt), requestedAt + 180_000);
 });
 
 test('EPA stations expose current hourly pollutant values with their units and observation times', async t => {
